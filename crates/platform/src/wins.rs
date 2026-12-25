@@ -134,7 +134,7 @@ impl Lister {
                     return None;
                 }
                 let o = owners.entry(id(h)).or_insert_with(|| owner_of(h)).clone();
-                let monitor = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize };
+                let monitor = monitor_of(id(h));
                 Some(Win { hwnd: id(h), title: t, aumid: o.aumid, exe: o.exe, pid: o.pid, minimized: unsafe { IsIconic(h).as_bool() }, monitor })
             })
             .collect();
@@ -142,6 +142,10 @@ impl Lister {
         owners.retain(|h, _| live.contains(h));
         out
     }
+}
+
+pub fn monitor_of(h: isize) -> isize {
+    unsafe { MonitorFromWindow(hwnd(h), MONITOR_DEFAULTTONEAREST).0 as isize }
 }
 
 pub fn foreground() -> isize {
@@ -383,7 +387,7 @@ pub fn game_running() -> bool {
 pub enum Change {
     /// Something appeared, disappeared, moved between desktops or was minimised.
     List,
-    /// The window in front moved or changed size; only with `FOLLOW`.
+    /// A window move ended, or the window in front moved or changed size with `FOLLOW`.
     Moved,
     /// A taskbar window of Explorer was shown.
     Taskbar,
@@ -409,7 +413,6 @@ pub fn watch(post: Post<Change>) {
         }
         let what = match ev {
             EVENT_SYSTEM_FOREGROUND => return follow(h),
-            EVENT_SYSTEM_MOVESIZEEND if !FOLLOW.load(Relaxed) => return,
             EVENT_SYSTEM_MOVESIZEEND => Change::Moved,
             EVENT_OBJECT_LOCATIONCHANGE => {
                 let now = Instant::now();

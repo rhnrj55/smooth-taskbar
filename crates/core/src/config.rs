@@ -40,7 +40,7 @@ choice!(
     /// Where an AI account is shown.
     Seat { Bar, Panel, Hidden }
 );
-choice!(Glass { Live, Wallpaper, Solid });
+choice!(Glass { Live, Liquid, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
@@ -161,6 +161,9 @@ pub struct Look {
 pub struct Bar {
     pub edge: Edge,
     pub order: Vec<Island>,
+    /// A separate layout for non-primary screens; absent means mirror the primary.
+    pub secondary_order: Option<Vec<Island>>,
+    pub secondary_local_apps: bool,
     pub all_screens: bool,
     pub hide: Hide,
     /// Only while the bar never hides.
@@ -286,6 +289,8 @@ impl Default for Bar {
         Self {
             edge: Edge::Bottom,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            secondary_order: None,
+            secondary_local_apps: true,
             all_screens: true,
             hide: Hide::Never,
             reserve_space: true,
@@ -296,6 +301,25 @@ impl Default for Bar {
             icons: BTreeMap::new(),
             start_pins: None,
         }
+    }
+}
+impl Bar {
+    pub fn islands(&self, primary: bool) -> &[Island] {
+        if !primary {
+            if let Some(order) = &self.secondary_order {
+                return order;
+            }
+        }
+        &self.order
+    }
+
+    pub fn islands_mut(&mut self, primary: bool) -> &mut Vec<Island> {
+        if !primary {
+            if let Some(order) = &mut self.secondary_order {
+                return order;
+            }
+        }
+        &mut self.order
     }
 }
 impl Default for Home {
@@ -386,6 +410,10 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
+        if let Some(order) = &mut self.bar.secondary_order {
+            seen.clear();
+            order.retain(|i| seen.insert(*i));
+        }
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
@@ -416,7 +444,21 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
+        c.bar.secondary_order = Some(vec![Island::Cpu, Island::Apps]);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    #[test]
+    fn secondary_order_leaves_primary_untouched() {
+        let primary = "[bar]\norder = [\"apps\", \"pill\", \"status\", \"cpu\"]\n";
+        let mirrored = Config::parse(primary);
+        assert_eq!(mirrored.bar.islands(false), mirrored.bar.islands(true));
+
+        let mut separate = Config::parse(&format!("{primary}secondary_order = [\"disk\", \"disk\", \"cpu\"]\n"));
+        assert_eq!(separate.bar.islands(false), &[Island::Disk, Island::Cpu]);
+        separate.bar.islands_mut(false).reverse();
+        assert_eq!(separate.bar.islands(false), &[Island::Cpu, Island::Disk]);
+        assert_eq!(separate.bar.islands(true), mirrored.bar.islands(true));
+        assert!(Config::parse(&format!("{primary}secondary_order = []\n")).bar.islands(false).is_empty());
     }
     #[test]
     fn one_bad_value_costs_one_value() {

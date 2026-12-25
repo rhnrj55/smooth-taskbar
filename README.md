@@ -2,6 +2,16 @@
 <h1 align="center">Smooth</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 
+## Customized taskbar
+
+This repository builds on [Smooth v0.4.1 by fursonek](https://github.com/fursonek/smooth/tree/v0.4.1). It keeps Smooth's Windows 11 shell and adds:
+
+- A separate widget layout for secondary monitors and an option to show only the apps open on each secondary monitor.
+- Bottom-edge reveal over full-screen apps, subtle hover enlargement, and a shadow-free Liquid Glass appearance.
+- Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into the bottom-left corner of the primary display when it is hidden.
+
+Build this version with `cargo build --release --locked` on Windows using Rust and the Visual Studio C++ build tools. Run `target\release\smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement.
+
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
 Smooth takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program

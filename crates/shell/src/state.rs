@@ -31,6 +31,8 @@ pub enum What {
     Clips,
     /// The screenshot that was just taken.
     Shot,
+    /// A notification card when the bar is hidden.
+    Toast,
     /// A new version, and what is new in it.
     Update,
     Switcher,
@@ -347,6 +349,7 @@ pub struct State {
     pub active: isize,
     pub attention: HashSet<isize>,
     pub tasks: Vec<Task>,
+    pub tasks_by_monitor: HashMap<isize, Vec<Task>>,
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them: the id and the program.
@@ -435,6 +438,7 @@ impl State {
             attention: Default::default(),
             agents: None,
             tasks: vec![],
+            tasks_by_monitor: HashMap::new(),
             order: vec![],
             taskbar_pins: vec![],
             shortcuts: vec![],
@@ -534,6 +538,13 @@ impl State {
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
     }
+    pub fn bar_tasks(&self, monitor: Option<isize>) -> &[Task] {
+        match monitor {
+            Some(monitor) => self.tasks_by_monitor.get(&monitor).map_or(&[], Vec::as_slice),
+            None => &self.tasks,
+        }
+    }
+
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {
             return a.name.clone();

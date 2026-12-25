@@ -27,12 +27,12 @@ pub fn question(st: &State, id: &str) -> String {
     };
     tr("Uninstall {}?").replace("{}", &name)
 }
-fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
+fn items(st: &State, m: &Menu, app_monitor: Option<isize>) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
     match m {
         Menu::App(id) => {
-            let t = st.tasks.iter().find(|t| t.id == *id);
+            let t = st.bar_tasks(app_monitor).iter().find(|t| t.id == *id);
             let open = t.is_some_and(|t| !t.windows.is_empty());
             let game = id.starts_with("steam:");
             let mut v = vec![];
@@ -58,7 +58,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 let many = t.is_some_and(|t| t.windows.len() > 1);
                 v.push(i(g::CLOSE, if many { tr("Close all windows") } else { tr("Close") }, Act::CloseApp(id.clone())));
                 // Explorer is also the desktop.
-                if !id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER) {
+                if app_monitor.is_none() && !id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER) {
                     v.push(bad(g::STOP, tr("End task"), Act::EndTask(id.clone())));
                 }
             }
@@ -139,8 +139,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     }
 }
 
-pub fn size(st: &State, sh: &Shared, m: &Menu) -> (f32, f32) {
-    let v = items(st, m);
+pub fn size(st: &State, sh: &Shared, m: &Menu, app_monitor: Option<isize>) -> (f32, f32) {
+    let v = items(st, m, app_monitor);
     let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 - if i.glyph == QUESTION { 28.0 } else { 0.0 });
     let w = w.fold(120.0, f32::max).min(320.0);
     (w.ceil() + 68.0, v.iter().map(|i| if i.is_some() { ROW } else { GAP }).sum::<f32>() + 14.0)
@@ -149,7 +149,7 @@ pub fn size(st: &State, sh: &Shared, m: &Menu) -> (f32, f32) {
 pub fn draw(ui: &mut Ui, m: &Menu) {
     let c = ui.c;
     let mut a = ui.p.area().inset(7.0, 7.0);
-    for i in items(ui.st, m) {
+    for i in items(ui.st, m, ui.ctx.app_monitor) {
         let Some(i) = i else {
             let r = a.cut_top(GAP);
             ui.p.fill(rect(r.x + 8.0, r.cy() - 0.5, r.w - 16.0, 1.0), 0.0, c.line);

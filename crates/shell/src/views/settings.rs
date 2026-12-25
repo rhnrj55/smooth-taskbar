@@ -200,7 +200,7 @@ fn rows(l: &mut List, p: Page) {
             l.pick(
                 tr("Background"),
                 tr("Live blurs what is behind; wallpaper costs less"),
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Liquid glass") => Glass::Liquid, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
             );
             if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
                 let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
@@ -236,6 +236,31 @@ fn rows(l: &mut List, p: Page) {
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed()) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+            }
+            if cfg.bar.all_screens {
+                l.section(tr("Secondary monitors"));
+                l.toggle(tr("Show only apps open on this monitor"), "", cfg.bar.secondary_local_apps, |c| c.bar.secondary_local_apps ^= true);
+                l.toggle(tr("Use a separate layout"), tr("Choose which islands appear on secondary monitors"), cfg.bar.secondary_order.is_some(), |c| {
+                    c.bar.secondary_order = if c.bar.secondary_order.is_some() { None } else { Some(c.bar.order.clone()) };
+                });
+                if let Some(order) = &cfg.bar.secondary_order {
+                    for &i in Island::ALL {
+                        l.switch(
+                            island_name(i),
+                            "",
+                            order.contains(&i),
+                            Act::Set(Rc::new(move |c| {
+                                if let Some(order) = &mut c.bar.secondary_order {
+                                    if let Some(at) = order.iter().position(|x| *x == i) {
+                                        order.remove(at);
+                                    } else {
+                                        order.push(i);
+                                    }
+                                }
+                            })),
+                        );
+                    }
+                }
             }
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);

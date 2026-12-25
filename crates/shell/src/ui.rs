@@ -184,6 +184,8 @@ pub struct Ctx {
     /// How many app buttons fit in the bar.
     pub apps: usize,
     pub monitor: isize,
+    /// A bar restricted to open apps on this monitor.
+    pub app_monitor: Option<isize>,
     pub w: f32,
     pub h: f32,
 }

@@ -1,5 +1,7 @@
 //! Which app buttons the bar shows, and matching windows to apps.
 
+use std::collections::HashMap;
+
 /// The app that is also the desktop.
 pub const EXPLORER: &str = "Microsoft.Windows.Explorer";
 
@@ -30,6 +32,24 @@ pub fn arrange(order: &mut Vec<String>, pins: &[String], windows: &[(isize, Stri
         }
     }
     order.iter().filter(|id| !hidden.contains(id)).map(|id| Task { id: id.clone(), windows: windows.iter().filter(|w| w.1 == *id).map(|w| w.0).collect(), pinned: pins.contains(id) }).collect()
+}
+
+/// Keep the shared app order, with each button representing only its windows on that screen.
+pub fn by_monitor(tasks: &[Task], locations: impl IntoIterator<Item = (isize, isize)>) -> HashMap<isize, Vec<Task>> {
+    let locations: HashMap<_, _> = locations.into_iter().collect();
+    let mut screens: HashMap<_, Vec<Task>> = HashMap::new();
+    for task in tasks {
+        for window in &task.windows {
+            let Some(monitor) = locations.get(window) else { continue };
+            let local = screens.entry(*monitor).or_default();
+            if let Some(last) = local.last_mut().filter(|last| last.id == task.id) {
+                last.windows.push(*window);
+            } else {
+                local.push(Task { id: task.id.clone(), windows: vec![*window], pinned: task.pinned });
+            }
+        }
+    }
+    screens
 }
 
 /// Pins first and in their order, then the rest as it was. For when the pins become known after the open windows.
@@ -118,6 +138,18 @@ mod tests {
         let t = arrange(&mut o, &s(&["a", "c", "b"]), &w[..2], &[]);
         assert_eq!(ids(&t), "xacb");
         assert_eq!(ids(&arrange(&mut o, &s(&["a"]), &w, &s(&["x"]))), "aby");
+    }
+    #[test]
+    fn secondary_buttons_represent_only_local_windows() {
+        let windows = [(1, "b".into()), (2, "a".into()), (3, "b".into()), (4, "c".into()), (5, "b".into())];
+        let tasks = arrange(&mut vec![], &s(&["pinned", "a", "b"]), &windows, &[]);
+        let monitors = by_monitor(&tasks, [(1, 10), (2, 10), (3, 20), (4, 20), (5, 20)]);
+        assert_eq!(ids(&tasks), "pinnedabc");
+        assert_eq!(ids(&monitors[&20]), "bc");
+        assert_eq!(monitors[&20][0].windows, [3, 5]);
+        assert!(monitors[&20][0].pinned);
+        let moved = by_monitor(&tasks, [(1, 10), (2, 20), (3, 10), (4, 20), (5, 10)]);
+        assert_eq!(ids(&moved[&20]), "ac");
     }
     #[test]
     fn a_helper_belongs_to_its_app() {
