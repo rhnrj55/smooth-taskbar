@@ -9,6 +9,7 @@ This repository builds on [Smooth v0.4.1 by fursonek](https://github.com/fursone
 - A separate widget layout for secondary monitors and an option to show only the apps open on each secondary monitor.
 - Bottom-edge reveal over full-screen apps, subtle hover enlargement, and a shadow-free Liquid Glass appearance.
 - Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into the bottom-left corner of the primary display when it is hidden.
+- A Do Not Disturb button on notifications and a switch in the Home panel's Notifications tab.
 
 Build this version with `cargo build --release --locked` on Windows using Rust and the Visual Studio C++ build tools. Run `target\release\smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement.
 

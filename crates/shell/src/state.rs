@@ -184,6 +184,7 @@ pub enum Act {
     Agent(String),
     NoteDismiss(u32),
     NotesClear,
+    DoNotDisturb,
     CopyCode,
     Day(Date),
     Month,

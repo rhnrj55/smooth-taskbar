@@ -174,6 +174,18 @@ fn toast_content(f: &mut Flow, t: &Toast, card: bool) {
     });
     f.gap(8.0);
     f.add(30.0, |ui, r| {
+        let on = ui.st.cfg.alerts.do_not_disturb;
+        let r = r.center(28.0, 28.0);
+        if on {
+            ui.p.fill(r, 14.0, c.accent.alpha(0.18));
+        }
+        ui.p.icon(g::MOON, r, 15.0, if on { c.accent } else { c.dim });
+        let label = tr("Do not disturb");
+        let s = ui.spot(r, label, 14.0, Act::DoNotDisturb);
+        s.role = Role::Toggle(on);
+        s.tip = Some(label.into());
+    });
+    f.add(30.0, |ui, r| {
         ui.icon_button(r.center(28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
     });
     f.gap(12.0);
