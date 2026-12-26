@@ -226,12 +226,16 @@ impl Glass {
         let live = matches!(s.backdrop, Backdrop::Live | Backdrop::Liquid { transparent: true });
         match &s.backdrop {
             Backdrop::Live | Backdrop::Liquid { transparent: true } => {
-                let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                let source = src.cast::<IGraphicsEffectSource>()?;
-                let fx = if liquid && p.dark { Effect::blur(source, s.shadow_reach * 0.15) } else { Effect::saturation(source, if p.dark { 1.55 } else { 1.35 }) };
-                let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
-                brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
-                self.backdrop.SetBrush(&brush)?;
+                if let Ok(behind) = c.CreateHostBackdropBrush() {
+                    let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+                    let source = src.cast::<IGraphicsEffectSource>()?;
+                    let fx = if liquid && p.dark { Effect::blur(source, s.shadow_reach * 0.15) } else { Effect::saturation(source, if p.dark { 1.55 } else { 1.35 }) };
+                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+                    brush.SetSourceParameter(h!("behind"), &behind)?;
+                    self.backdrop.SetBrush(&brush)?;
+                } else {
+                    self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
+                }
             }
             Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
             Backdrop::Solid | Backdrop::Liquid { transparent: false } => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
