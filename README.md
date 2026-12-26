@@ -4,14 +4,16 @@
 
 ## Customized taskbar
 
-This repository builds on [Smooth v0.4.1 by fursonek](https://github.com/fursonek/smooth/tree/v0.4.1). It keeps Smooth's Windows 11 shell and adds:
+This repository builds on [Smooth v0.5.0 by fursonek](https://github.com/fursonek/smooth/releases/tag/v0.5.0) and includes its follow-up fixes. It keeps Smooth's Windows 11 shell and adds:
 
-- A separate widget layout for secondary monitors and an option to show only the apps open on each secondary monitor.
+- A separate widget layout for secondary monitors, alongside Smooth's **Open apps** setting.
 - Bottom-edge reveal over full-screen apps, subtle hover enlargement, and a shadow-free Liquid Glass appearance.
 - Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into the bottom-left corner of the primary display when it is hidden.
 - A Do Not Disturb button on notifications and a switch in the Home panel's Notifications tab.
 
 Build this version with `cargo build --release --locked` on Windows using Rust and the Visual Studio C++ build tools. Run `target\release\smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement.
+
+The customized executable checks this repository's releases for updates, so it stays on the custom build when official Smooth releases ship.
 
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
@@ -111,7 +113,7 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest). It is one file:
+Build the customized `smooth.exe` as described above. The original edition is available from [upstream releases](https://github.com/fursonek/smooth/releases/latest).
 
 ```
 smooth.exe --try        beside the Windows taskbar, no keys taken
