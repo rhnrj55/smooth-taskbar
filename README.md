@@ -13,7 +13,7 @@ This repository builds on [Smooth v0.5.0 by fursonek](https://github.com/fursone
 - Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into one of six positions on the primary display when it is hidden.
 - A Do Not Disturb button on notifications, a compact bell and moon control in the Home panel, and a moon indicator on the music and idle pill. The Home panel shows a status banner while Do Not Disturb is active.
 
-Build this version with `cargo build --release --locked` on Windows using Rust and the Visual Studio C++ build tools. Run `target\release\smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement.
+Download [smooth.exe for Windows x64](https://github.com/rhnrj55/smooth-taskbar/releases/latest/download/smooth.exe). Run `smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement. To build from source, run `cargo build --release --locked` on Windows with Rust and the Visual Studio C++ build tools.
 
 The customized executable checks this repository's releases for updates, so it stays on the custom build when official Smooth releases ship.
 

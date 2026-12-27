@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.1
+
+- Give secondary monitors their own widget layout. Use Open apps under Settings → Bar to control which apps appear on each display.
+- Reveal the taskbar from the screen edge over full-screen apps. Choose Wave, Fade, Slide, Zoom or Instant under Settings → Bar.
+- Show India Standard Time on the taskbar while keeping the Windows time zone. Choose it under Settings → General.
+- Pick one of six screen positions for notification cards. Open the Home panel to change Do Not Disturb using the bell and moon control.
+- Use Liquid glass that brightens over dark backgrounds. Taskbar pills, app icons and the search field grow slightly on hover.
+
 ## 0.5.0
 
 ### New
