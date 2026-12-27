@@ -2,7 +2,7 @@
 use smooth_compose::Bitmap;
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Agents, AppsOn, Config, Island};
+use smooth_core::config::{Agents, AppsOn, ClockZone, Config, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
@@ -186,7 +186,7 @@ pub enum Act {
     Agent(String),
     NoteDismiss(u32),
     NotesClear,
-    DoNotDisturb,
+    DoNotDisturb(bool),
     CopyCode,
     Day(Date),
     Month,
@@ -343,6 +343,7 @@ pub struct State {
     pub accent: Color,
     /// Local time in seconds.
     pub now: i64,
+    pub utc_now: i64,
     pub user: String,
 
     pub apps: Vec<os::apps::App>,
@@ -429,13 +430,15 @@ pub struct State {
 impl State {
     pub fn new(cfg: Config, look: os::util::SystemLook) -> State {
         let accent = smooth_core::color::rgb(0x7aa2f7);
-        let now = os::util::local_now();
+        let utc_now = os::util::now();
+        let now = os::util::to_local(utc_now);
         State {
             pal: Palette::new(true, accent, cfg.look.tint),
             cfg,
             look,
             accent,
             now,
+            utc_now,
             user: String::new(),
             apps: vec![],
             wins: vec![],
@@ -508,6 +511,16 @@ impl State {
     }
     pub fn today(&self) -> Date {
         Date::of(self.now)
+    }
+    pub fn taskbar_now(&self) -> i64 {
+        match self.cfg.general.clock_zone {
+            ClockZone::Windows => self.now,
+            ClockZone::India => self.utc_now + 5 * 3600 + 30 * 60,
+        }
+    }
+    pub fn read_clock(&mut self) {
+        self.utc_now = os::util::now();
+        self.now = os::util::to_local(self.utc_now);
     }
     pub fn h24(&self) -> bool {
         use smooth_core::config::Clock;
@@ -651,6 +664,18 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn india_taskbar_clock_rolls_over_without_changing_the_local_day() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None });
+        let d = Date::new(2026, 7, 12);
+        st.utc_now = d.at(19 * 60);
+        st.now = d.at(20 * 60);
+        assert_eq!(st.taskbar_now(), st.now);
+        st.cfg.general.clock_zone = ClockZone::India;
+        assert_eq!(st.taskbar_now(), d.add(1).at(30));
+        assert_eq!(st.today(), d);
+    }
+
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None });

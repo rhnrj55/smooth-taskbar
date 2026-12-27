@@ -7,9 +7,11 @@
 This repository builds on [Smooth v0.5.0 by fursonek](https://github.com/fursonek/smooth/releases/tag/v0.5.0) and includes its follow-up fixes. It keeps Smooth's Windows 11 shell and adds:
 
 - A separate widget layout for secondary monitors, alongside Smooth's **Open apps** setting.
-- Bottom-edge reveal over full-screen apps, subtle hover enlargement, and a shadow-free Liquid Glass appearance.
-- Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into the bottom-left corner of the primary display when it is hidden.
-- A Do Not Disturb button on notifications and a switch in the Home panel's Notifications tab.
+- Bottom-edge reveal over full-screen apps and five show and hide transitions. Pills, app icons, and the search field respond to hover.
+- Shadow-free Liquid glass that brightens over dark backgrounds.
+- A taskbar clock that can show India Standard Time independently of the Windows time zone.
+- Uniform 40 px bar tiles at the original 11 px screen inset. Notifications appear in the pill while the bar is visible and slide into one of six positions on the primary display when it is hidden.
+- A Do Not Disturb button on notifications, a compact bell and moon control in the Home panel, and a moon indicator on the music and idle pill. The Home panel shows a status banner while Do Not Disturb is active.
 
 Build this version with `cargo build --release --locked` on Windows using Rust and the Visual Studio C++ build tools. Run `target\release\smooth.exe --try` to try it alongside the Windows taskbar, or run it without arguments to use it as the replacement.
 

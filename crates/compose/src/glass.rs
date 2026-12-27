@@ -220,7 +220,7 @@ impl Glass {
         Ok(x)
     }
 
-    pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
+    pub fn style(&self, s: &GlassStyle, p: &Palette, is_bar: bool) -> Result<()> {
         let c = &self.gfx.compositor;
         let liquid = matches!(s.backdrop, Backdrop::Liquid { .. });
         let live = matches!(s.backdrop, Backdrop::Live | Backdrop::Liquid { transparent: true });
@@ -230,7 +230,13 @@ impl Glass {
                     let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
                     let source = src.cast::<IGraphicsEffectSource>()?;
                     let fx = if liquid && p.dark { Effect::blur(source, s.shadow_reach * 0.15) } else { Effect::saturation(source, if p.dark { 1.55 } else { 1.35 }) };
-                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+                    let factory = if is_bar {
+                        let lift = Effect::lift_shadows(fx.cast()?);
+                        c.CreateEffectFactory(&lift).or_else(|_| c.CreateEffectFactory(&fx))?
+                    } else {
+                        c.CreateEffectFactory(&fx)?
+                    };
+                    let brush = factory.CreateBrush()?;
                     brush.SetSourceParameter(h!("behind"), &behind)?;
                     self.backdrop.SetBrush(&brush)?;
                 } else {

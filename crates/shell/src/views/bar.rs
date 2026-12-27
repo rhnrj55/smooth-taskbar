@@ -78,6 +78,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
 fn detail(st: &State, i: Island) -> String {
     let s = &st.stats;
     match i {
+        Island::Pill if st.cfg.alerts.do_not_disturb && matches!(st.pill(), Pill::Idle | Pill::Media) => tr("Do not disturb").into(),
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
@@ -183,7 +184,7 @@ fn toast_content(f: &mut Flow, t: &Toast, card: bool) {
         }
         ui.p.icon(g::MOON, r, 15.0, if on { c.accent } else { c.dim });
         let label = tr("Do not disturb");
-        let s = ui.spot(r, label, 14.0, Act::DoNotDisturb);
+        let s = ui.spot(r, label, 14.0, Act::DoNotDisturb(!on));
         s.role = Role::Toggle(on);
         s.tip = Some(label.into());
     });
@@ -311,12 +312,14 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
 
 fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
-    let day = Date::of(st.now);
+    let day = st.today();
     match i {
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::Status => {
+            let bar_now = st.taskbar_now();
+            let day = Date::of(bar_now);
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
                 let from = f.x;
@@ -358,11 +361,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.sized(&format!("{}%", b.percent), "88%", 12.5, 400, c.dim);
                 }
             });
-            let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
+            let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(bar_now));
             chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
                 f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                 f.gap(7.0);
-                f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                f.sized(&st.clock(minutes(bar_now)), &st.clock(20 * 60), 13.5, 600, c.text);
             });
             f.gap(6.0);
             return;
@@ -605,6 +608,15 @@ fn two_lines(r: Rect) -> (Rect, Rect) {
     (rect(r.x, y, r.w, 18.0), rect(r.x, y + 17.0, r.w, 16.0))
 }
 
+fn quiet_badge(f: &mut Flow, st: &State, width: f32) {
+    let color = f.c.dim;
+    f.add(width, |ui, r| {
+        if st.cfg.alerts.do_not_disturb {
+            ui.p.icon(g::MOON, r.offset(-2.0, 0.0), 10.0, color);
+        }
+    });
+}
+
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
     match st.pill() {
@@ -613,7 +625,7 @@ fn pill(f: &mut Flow, st: &State) {
             f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));
             f.gap(9.0);
             f.text(&greeting(st), 13.5, 600, c.text);
-            f.gap(20.0);
+            quiet_badge(f, st, 20.0);
         }
         Pill::Agents => {
             let list = st.busy_agents();
@@ -675,7 +687,7 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(14.0);
             f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            quiet_badge(f, st, 16.0);
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };

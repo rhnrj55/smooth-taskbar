@@ -194,6 +194,7 @@ fn rows(l: &mut List, p: Page) {
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
+            l.pick(tr("Taskbar time zone"), "", picks!(cfg.general.clock_zone, general.clock_zone; tr("Like Windows") => ClockZone::Windows, tr("India (IST)") => ClockZone::India));
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
             l.section("Windows");
             l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
@@ -220,7 +221,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             if !st.look.animations {
-                l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
+                l.note(tr("Windows animation effects are off. Explicit bar transitions still apply."));
             }
         }
         Page::Bar => {
@@ -245,6 +246,11 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            l.pick(
+                tr("Bar transition"),
+                "",
+                picks!(cfg.bar.transition, bar.transition; tr("Wave") => BarTransition::Wave, tr("Fade") => BarTransition::Fade, tr("Slide") => BarTransition::Slide, tr("Zoom") => BarTransition::Zoom, tr("Instant") => BarTransition::Instant),
+            );
             l.section(tr("Islands"));
             l.note(tr("Drag islands along the bar to arrange them."));
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
@@ -323,9 +329,21 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Alerts => {
             l.section(tr("Notifications"));
-            l.switch(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, Act::DoNotDisturb);
+            l.switch(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, Act::DoNotDisturb(!cfg.alerts.do_not_disturb));
             l.toggle(tr("Show in the pill"), "", cfg.alerts.in_pill, |c| c.alerts.in_pill ^= true);
             l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; "4 s" => 4, "6 s" => 6, "10 s" => 10, "20 s" => 20));
+            l.section(tr("Notification card position"));
+            l.pick(
+                tr("Top edge"),
+                "",
+                picks!(cfg.alerts.toast_position, alerts.toast_position; tr("Left") => ToastPosition::TopLeft, tr("Center") => ToastPosition::TopCenter, tr("Right") => ToastPosition::TopRight),
+            );
+            l.pick(
+                tr("Bottom edge"),
+                "",
+                picks!(cfg.alerts.toast_position, alerts.toast_position; tr("Left") => ToastPosition::BottomLeft, tr("Center") => ToastPosition::BottomCenter, tr("Right") => ToastPosition::BottomRight),
+            );
+            l.section(tr("Pill"));
             l.toggle(tr("Offer login codes"), tr("A code from a message is one click from the clipboard"), cfg.alerts.codes, |c| c.alerts.codes ^= true);
             l.toggle(tr("Screenshots"), tr("They wait in the pill for a moment, to be dragged where you need them"), cfg.alerts.shots, |c| c.alerts.shots ^= true);
             l.section("T3 Code");

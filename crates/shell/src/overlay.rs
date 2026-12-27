@@ -9,7 +9,7 @@ use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
-use smooth_core::config::{Edge, Glass as GlassMode, Island};
+use smooth_core::config::{BarTransition, Edge, Glass as GlassMode, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
 use smooth_platform::taskbar::Strip;
@@ -362,7 +362,7 @@ impl Overlay {
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    let s = Surface::new(&cx, &self.style, size, &what, *r, edge, true)?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -390,10 +390,12 @@ impl Overlay {
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
+        let toast_position = st.cfg.alerts.toast_position;
+        let toast_anchor = toast_position.anchor();
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
             match &p.what {
-                What::Toast => layout::toast(cx.ctx, s),
+                What::Toast => layout::toast(cx.ctx, s, toast_position),
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
@@ -406,7 +408,7 @@ impl Overlay {
         let slots = [
             (&mut self.pop, floating(&panel, false), edge),
             (&mut self.sheet, floating(&panel, true), (0.5, 0.5)),
-            (&mut self.toast, toast, (0.0, 1.0)),
+            (&mut self.toast, toast, toast_anchor),
             (&mut self.menu, menu, (0.0, 0.0)),
             (&mut self.tip, tip, edge),
         ];
@@ -414,12 +416,15 @@ impl Overlay {
             match (slot.as_mut(), want) {
                 (Some(s), Some(p)) => {
                     let r = rect_of(&p);
+                    if p.what == What::Toast {
+                        s.glass.set_anchor(anchor.0, anchor.1)?;
+                    }
                     let jump = matches!(p.what, What::Menu(_)) && s.what != p.what;
                     s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| s.what == p.what).or(motion.panel()) })?;
                 }
                 (None, Some(p)) => {
                     let r = rect_of(&p);
-                    let s = Surface::new(&cx, &self.style, size, &p.what, r, anchor)?;
+                    let s = Surface::new(&cx, &self.style, size, &p.what, r, anchor, false)?;
                     self.panels.Children()?.InsertAtTop(&s.glass.root)?;
                     let at = match &p.what {
                         What::Menu(_) => (p.from.x, p.from.y),
@@ -428,7 +433,8 @@ impl Overlay {
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
                     if p.what == What::Toast {
-                        s.glass.slide_in(if motion.reduced { 0.0 } else { 18.0 * self.scale }, time.mul_f32(1.45))?;
+                        let dy = if motion.reduced { 0.0 } else { 18.0 * self.scale * (2.0 * toast_anchor.1 - 1.0) };
+                        s.glass.slide_in(dy, time.mul_f32(1.45))?;
                     } else {
                         s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
                     }
@@ -478,7 +484,7 @@ impl Overlay {
             (Some(s), Some((what, r))) => s.update(&cx, what, *r, dirty, None)?,
             (None, Some((what, r))) => {
                 // At once: it takes the place of what the pointer was on.
-                let s = Surface::new(&cx, &self.style, size, what, *r, (0.0, 0.0))?;
+                let s = Surface::new(&cx, &self.style, size, what, *r, (0.0, 0.0), false)?;
                 self.panels.Children()?.InsertAtTop(&s.glass.root)?;
                 s.glass.show()?;
                 self.cargo = Some(s);
@@ -671,6 +677,10 @@ impl Overlay {
     /// Send islands over the edge (`false`) or bring them back (`true`), in a wave that starts at
     /// `from`, a place along the bar, or ends there. Returns how long the last one is on its way.
     fn carry(&self, st: &State, motion: Motion, from: Option<f32>, which: impl Fn(Island) -> Option<bool>) -> Duration {
+        let transition = st.cfg.bar.transition;
+        if transition != BarTransition::Wave {
+            return self.carry_together(transition, st.cfg.bar.edge, motion, which);
+        }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let x = from.unwrap_or(self.ctx.w / 2.0);
         let dy = if st.cfg.bar.edge == Edge::Bottom { 76.0 } else { -76.0 } * self.scale;
@@ -699,6 +709,24 @@ impl Overlay {
             };
         }
         longest + motion.popover()
+    }
+
+    fn carry_together(&self, transition: BarTransition, edge: Edge, motion: Motion, which: impl Fn(Island) -> Option<bool>) -> Duration {
+        // An explicit bar animation takes precedence over the Windows default for this transition.
+        let motion = Motion { reduced: transition == BarTransition::Instant, ..motion };
+        let distance = if edge == Edge::Bottom { 42.0 } else { -42.0 };
+        let away = Away { x: 0.0, y: if transition == BarTransition::Slide { distance * self.scale } else { 0.0 }, scale: if transition == BarTransition::Zoom { 0.83 } else { 1.0 } };
+        let moves = matches!(transition, BarTransition::Slide | BarTransition::Zoom);
+        let in_time = motion.content_in().mul_f32(1.8);
+        let out_time = motion.popover().mul_f32(1.6);
+        for (i, carrier) in &self.carriers {
+            let _ = match which(*i) {
+                Some(true) => carrier.enter(away, motion.retreat().filter(|_| moves), Duration::ZERO, in_time),
+                Some(false) => carrier.leave(away, motion.sink().filter(|_| moves), Duration::ZERO, out_time),
+                None => continue,
+            };
+        }
+        out_time
     }
 
     /// Step aside, or come back. `from`: where along the bar the pointer is, if it is on this screen.
@@ -748,9 +776,8 @@ impl Overlay {
     /// Enlarge a resting island without moving its neighbours or changing its hit target.
     pub fn hover_island(&self, i: Island, up: bool, motion: Motion) {
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let up = up && !motion.reduced;
         if let Some((_, carrier)) = self.carriers.iter().find(|(island, _)| *island == i) {
-            let zoom = if up { 1.0 + (6.0 / s.rect.w).min(0.05) } else { 1.0 };
+            let zoom = if up { 1.0 + (14.0 / s.rect.w).min(0.065) } else { 1.0 };
             let _ = carrier.hover(zoom, motion.follow());
         }
     }
